@@ -241,6 +241,7 @@ const ViewportListInner = <T,>(
     const bottomSpacerRef = useRef<any>(null);
     const ignoreOverflowAnchorRef = useRef(false);
     const lastIndexesShiftRef = useRef(indexesShift);
+    const lastMaxIndexRef = useRef(maxIndex);
     const cacheRef = useRef<number[]>([]);
     const scrollToIndexOptionsRef = useRef<Required<ScrollToIndexOptions> | null>(
         initialIndex >= 0
@@ -258,6 +259,17 @@ const ViewportListInner = <T,>(
     const viewportIndexesRef = useRef<[number, number]>([-1, -1]);
     const scrollTopRef = useRef<number | null>(null);
     const [startIndex, endIndex] = useMemo(() => {
+        // A rendered range that reaches the last item keeps reaching it when a few items are added. Otherwise its end
+        // stays at the old last index, the last item is pushed out of the range and unmounted until the next measure,
+        // then mounted again (a flicker). Only while no more items are added than the range holds, so a big batch never
+        // renders all of it at once.
+        const addedCount = maxIndex - lastMaxIndexRef.current;
+
+        if (indexes[1] === lastMaxIndexRef.current && addedCount > 0 && addedCount <= indexes[1] - indexes[0] + 1) {
+            indexes[1] = maxIndex;
+        }
+
+        lastMaxIndexRef.current = maxIndex;
         indexes[0] = normalizeValue(0, indexes[0], maxIndex);
         indexes[1] = normalizeValue(indexes[0], indexes[1], maxIndex);
 
